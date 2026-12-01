@@ -547,9 +547,11 @@ def validate_transaction_reference(reference, location, saf_t_indexes, errors):
         errors.append(f"{location}: SAF-T reference identifiers must be strings")
         return
     record_ids = reference["recordIds"]
-    if not isinstance(record_ids, list) or any(not isinstance(value, str) for value in record_ids):
-        errors.append(f"{location}.recordIds: must be an array of strings")
+    if not isinstance(record_ids, list) or any(not isinstance(value, str) or not value for value in record_ids):
+        errors.append(f"{location}.recordIds: must be an array of non-empty strings")
         return
+    if len(record_ids) != len(set(record_ids)):
+        errors.append(f"{location}.recordIds: duplicate record ID")
     candidates = saf_t_indexes.get(reference["safTFile"])
     if candidates is None:
         errors.append(f"{location}: unknown SAF-T file")
@@ -560,6 +562,18 @@ def validate_transaction_reference(reference, location, saf_t_indexes, errors):
         errors.append(f"{location}: transaction does not exist in SAF-T")
     elif not set(record_ids) <= set(matching[0]):
         errors.append(f"{location}: RecordID does not exist in transaction")
+    return reference["safTFile"], reference["journalId"], reference["transactionId"], tuple(record_ids)
+
+
+def validate_transaction_list(references, location, saf_t_indexes, errors):
+    seen = set()
+    for index, reference in enumerate(references):
+        entry = f"{location}[{index}]"
+        key = validate_transaction_reference(reference, entry, saf_t_indexes, errors)
+        if key is not None:
+            if key in seen:
+                errors.append(f"{entry}: duplicate transaction reference")
+            seen.add(key)
 
 
 def validate_package(root):
@@ -705,8 +719,7 @@ def validate_package(root):
                 if value is not None and value not in object_ids.get(target, set()):
                     errors.append(f"{location}.{field}: unknown {target} id {value!r}")
             if isinstance(expense["transactions"], list):
-                for reference_index, reference in enumerate(expense["transactions"]):
-                    validate_transaction_reference(reference, f"{location}.transactions[{reference_index}]", saf_t_indexes, errors)
+                validate_transaction_list(expense["transactions"], f"{location}.transactions", saf_t_indexes, errors)
 
     documents = manifest["documents"]
     document_hashes = set()
@@ -722,24 +735,26 @@ def validate_package(root):
             path = checked_file(root, item, "documents/", location, listed, errors)
             if path is not None and (not path.suffix or path.suffix.casefold() == ".bin"):
                 errors.append(f"{location}: document needs a meaningful extension")
-            if item["type"] not in DOCUMENT_TYPES:
+            if not isinstance(item["mediaType"], str) or not item["mediaType"]:
+                errors.append(f"{location}.mediaType: must be a non-empty string")
+            if not isinstance(item["type"], str) or item["type"] not in DOCUMENT_TYPES:
                 errors.append(f"{location}.type: invalid document type")
-            if item["sha256"] in document_hashes:
-                errors.append(f"{location}: duplicate document content must be stored once")
-            document_hashes.add(item["sha256"])
+            digest = item["sha256"]
+            if isinstance(digest, str):
+                if digest in document_hashes:
+                    errors.append(f"{location}: duplicate document content must be stored once")
+                document_hashes.add(digest)
             if not isinstance(item["sourceIds"], list) or any(not isinstance(value, str) or not value for value in item["sourceIds"]):
                 errors.append(f"{location}.sourceIds: must be an array of non-empty strings")
             else:
-                repeated = source_ids & set(item["sourceIds"])
-                if repeated:
-                    errors.append(f"{location}.sourceIds: reused identifiers {sorted(repeated)}")
-                source_ids.update(item["sourceIds"])
+                for source_id in item["sourceIds"]:
+                    if source_id in source_ids:
+                        errors.append(f"{location}.sourceIds: reused identifier {source_id!r}")
+                    source_ids.add(source_id)
             if not isinstance(item["transactions"], list):
                 errors.append(f"{location}.transactions: must be an array")
                 continue
-            for ref_index, reference in enumerate(item["transactions"]):
-                ref_location = f"{location}.transactions[{ref_index}]"
-                validate_transaction_reference(reference, ref_location, saf_t_indexes, errors)
+            validate_transaction_list(item["transactions"], f"{location}.transactions", saf_t_indexes, errors)
 
     extras = manifest["extras"]
     if not isinstance(extras, list):

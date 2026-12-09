@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/beint-no/saf-t-extended/main/spec/timesheet-activities.schema.json",
+  "title": "SAF-T Extended timesheet activity record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "number",
+    "name",
+    "description",
+    "activityType",
+    "chargeable",
+    "currency",
+    "defaultHourlyRate",
+    "costPercentage",
+    "active"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "number": { "type": ["string", "null"] },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": ["string", "null"] },
+    "activityType": { "enum": ["project", "general", "task", "absence", "unknown"] },
+    "chargeable": { "type": ["boolean", "null"] },
+    "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+    "defaultHourlyRate": { "type": ["number", "null"], "minimum": 0 },
+    "costPercentage": { "type": ["number", "null"], "minimum": 0 },
+    "active": { "type": "boolean" }
+  }
+}

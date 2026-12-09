@@ -1,4 +1,4 @@
-# SAF-T Extended 0.6
+# SAF-T Extended 0.7
 
 This document is normative.
 
@@ -8,13 +8,14 @@ SAF-T Extended is a portable accounting archive and interchange package, not a
 tax submission format. Official SAF-T Financial XML remains unchanged and is
 the source of truth for accounts, tax codes, dimensions and ledger transactions.
 
-Version 0.6 consists of:
+Version 0.7 consists of:
 
 - predictable customer, supplier, employee, department, project, product and
   sales-order objects
 - original accounting documents
 - driving-log vehicles and trips, including trips without ledger postings
 - employee travel and out-of-pocket expenses with costs, mileage, per diem and accommodation allowances
+- timesheet activities and time registrations, including approval, billing and invoice links
 - document-to-SAF-T transaction links
 - integrity checksums
 
@@ -35,6 +36,8 @@ objects/orders.jsonl       # when non-empty
 objects/driving-log-vehicles.jsonl  # when non-empty
 objects/driving-log-trips.jsonl     # when non-empty
 objects/travel-expenses.jsonl       # when non-empty
+objects/timesheet-activities.jsonl  # when non-empty
+objects/timesheet-entries.jsonl     # when non-empty
 documents/<source documents, optionally grouped by document role and voucher type>
 reports/<optional auditor-friendly CSV views>
 extras/<optional other supplementary files>
@@ -46,7 +49,7 @@ absent when there are no object records. `documents/` may be absent when there
 are no documents. `reports/` and `extras/` may be absent when they have no
 files listed in the always-present `extras` manifest array.
 
-No other files or directories are part of version 0.6. A package containing
+No other files or directories are part of version 0.7. A package containing
 unlisted files is invalid.
 
 ## 3. Manifest
@@ -116,7 +119,7 @@ files are invalid. Exporters must identify the content or fail. HTML fragments
 or diagnostic responses produced by an accounting-system endpoint are not
 accounting documents and are ignored.
 
-The document types in version 0.6 remain intentionally small:
+The document types in version 0.7 remain intentionally small:
 
 | Type | Meaning |
 | --- | --- |
@@ -165,6 +168,10 @@ The supported files are:
   [driving-log-trips.schema.json](driving-log-trips.schema.json)
 - `objects/travel-expenses.jsonl`, validated by
   [travel-expenses.schema.json](travel-expenses.schema.json)
+- `objects/timesheet-activities.jsonl`, validated by
+  [timesheet-activities.schema.json](timesheet-activities.schema.json)
+- `objects/timesheet-entries.jsonl`, validated by
+  [timesheet-entries.schema.json](timesheet-entries.schema.json)
 
 An exporter emits a file if and only if it has records. Empty JSONL files are
 invalid because absence expresses the same fact with less ambiguity and fewer
@@ -217,9 +224,22 @@ Exporters must retrieve line details
 from the source system and reconcile their IDs with the claim's listed lines;
 they must not substitute a summary PDF for machine-readable details.
 
-Version 0.4 packages remain valid with their original seven object types, and
-version 0.5 packages remain valid with driving logs. New exporters use version
-0.6 for travel expenses.
+Timesheet activity records preserve the activity catalog used for time
+registrations, including inactive and absence activities referenced by
+historical entries. Timesheet entry records preserve registered hours,
+billable hours, comments, rates, time-clock bounds when present, approval and
+lock state, and billing links. Non-null employee, project, department, activity
+and order IDs resolve to the corresponding standardized objects.
+`invoiceSourceId` and `approvedBySourceId` use opaque source IDs (for example
+`vendor:outgoing-invoice:1001` or `vendor:employee:42`), while
+`invoiceTransaction` contains an exact SAF-T voucher reference when the entry
+links to a posted invoice and `null` otherwise. Unknown rates, hours or states
+are `null`, not zero or false.
+
+Version 0.4 packages remain valid with their original seven object types,
+version 0.5 packages remain valid with driving logs, and version 0.6 packages
+remain valid with travel expenses. New exporters use version 0.7 for timesheet
+activities and entries.
 
 The object files duplicate IDs and names from SAF-T only where needed to join
 records and detect conflicts. They define application master data SAF-T does

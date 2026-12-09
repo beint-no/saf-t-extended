@@ -86,6 +86,17 @@ TRAVEL_PER_DIEM_FIELDS = {
 TRAVEL_ACCOMMODATION_FIELDS = {
     "id", "category", "location", "nights", "ratePerNight", "amountNOK",
 }
+TIMESHEET_ACTIVITY_FIELDS = {
+    "id", "number", "name", "description", "activityType", "chargeable",
+    "currency", "defaultHourlyRate", "costPercentage", "active",
+}
+TIMESHEET_ENTRY_FIELDS = {
+    "id", "employeeId", "projectId", "departmentId", "activityId", "date",
+    "hours", "chargeableHours", "chargeable", "currency", "hourlyRate",
+    "hourlyCost", "comment", "startTime", "endTime", "breakMinutes",
+    "approved", "locked", "invoiced", "orderId", "invoiceSourceId",
+    "invoiceTransaction", "approvedBySourceId", "approvedDate",
+}
 ADDRESS_FIELDS = {"line1", "line2", "postalCode", "city", "region", "countryCode"}
 DOCUMENT_TYPES = {
     "invoice", "credit-note", "receipt", "attachment", "bank-document",
@@ -471,6 +482,66 @@ def validate_travel_expense(row, location, errors):
             errors.append(f"{location}.{group}: IDs must be unique and sorted")
 
 
+def validate_timesheet_activity(row, location, errors):
+    if not exact_fields(row, TIMESHEET_ACTIVITY_FIELDS, location, errors):
+        return
+    for field in ("id", "name"):
+        if not isinstance(row[field], str) or not row[field]:
+            errors.append(f"{location}.{field}: must be a non-empty string")
+    for field in ("number", "description", "currency"):
+        if not nullable_string(row[field]):
+            errors.append(f"{location}.{field}: must be a string or null")
+    if row["currency"] is not None and not re.fullmatch(r"[A-Z]{3}", row["currency"]):
+        errors.append(f"{location}.currency: must be an ISO 4217 code or null")
+    if row["activityType"] not in {"project", "general", "task", "absence", "unknown"}:
+        errors.append(f"{location}.activityType: invalid value")
+    if row["chargeable"] is not None and not isinstance(row["chargeable"], bool):
+        errors.append(f"{location}.chargeable: must be a boolean or null")
+    for field in ("defaultHourlyRate", "costPercentage"):
+        value = row[field]
+        if not nullable_number(value) or (value is not None and value < 0):
+            errors.append(f"{location}.{field}: must be a non-negative number or null")
+    if not isinstance(row["active"], bool):
+        errors.append(f"{location}.active: must be a boolean")
+
+
+def validate_timesheet_entry(row, location, errors):
+    if not exact_fields(row, TIMESHEET_ENTRY_FIELDS, location, errors):
+        return
+    if not isinstance(row["id"], str) or not row["id"]:
+        errors.append(f"{location}.id: must be a non-empty string")
+    for field in (
+        "employeeId", "projectId", "departmentId", "activityId", "currency",
+        "comment", "startTime", "endTime", "orderId", "invoiceSourceId",
+        "approvedBySourceId",
+    ):
+        if not nullable_string(row[field]):
+            errors.append(f"{location}.{field}: must be a string or null")
+    if row["currency"] is not None and not re.fullmatch(r"[A-Z]{3}", row["currency"]):
+        errors.append(f"{location}.currency: must be an ISO 4217 code or null")
+    for field in ("date", "approvedDate"):
+        value = row[field]
+        if value is None and field != "date":
+            continue
+        try:
+            date.fromisoformat(value)
+        except (TypeError, ValueError):
+            errors.append(f"{location}.{field}: invalid ISO date")
+    if not nullable_number(row["hours"]) or row["hours"] is None:
+        errors.append(f"{location}.hours: must be a number")
+    for field in ("chargeableHours", "hourlyRate", "hourlyCost", "breakMinutes"):
+        value = row[field]
+        if not nullable_number(value) or (field == "breakMinutes" and value is not None and value < 0):
+            errors.append(
+                f"{location}.{field}: must be a non-negative number or null"
+                if field == "breakMinutes"
+                else f"{location}.{field}: must be a number or null"
+            )
+    for field in ("chargeable", "approved", "locked", "invoiced"):
+        if row[field] is not None and not isinstance(row[field], bool):
+            errors.append(f"{location}.{field}: must be a boolean or null")
+
+
 def validate_jsonl(path, validator, errors):
     try:
         body = path.read_bytes()
@@ -585,8 +656,8 @@ def validate_package(root):
         return [f"invalid or missing manifest.json: {exc}"]
     if not exact_fields(manifest, ROOT_FIELDS, "manifest", errors):
         return errors
-    if manifest["format"] != "saf-t-extended" or manifest["version"] not in {"0.4", "0.5", "0.6"}:
-        errors.append("manifest: expected SAF-T Extended version 0.4, 0.5 or 0.6")
+    if manifest["format"] != "saf-t-extended" or manifest["version"] not in {"0.4", "0.5", "0.6", "0.7"}:
+        errors.append("manifest: expected SAF-T Extended version 0.4, 0.5, 0.6 or 0.7")
     try:
         datetime.fromisoformat(str(manifest["createdAt"]))
     except ValueError:
@@ -622,10 +693,12 @@ def validate_package(root):
         "customers", "suppliers", "employees", "departments", "projects",
         "products", "orders",
     }
-    if manifest["version"] in {"0.5", "0.6"}:
+    if manifest["version"] in {"0.5", "0.6", "0.7"}:
         object_names.update({"driving-log-vehicles", "driving-log-trips"})
-    if manifest["version"] == "0.6":
+    if manifest["version"] in {"0.6", "0.7"}:
         object_names.add("travel-expenses")
+    if manifest["version"] == "0.7":
+        object_names.update({"timesheet-activities", "timesheet-entries"})
     if not isinstance(objects, dict):
         errors.append("manifest.objects: must be an object")
     else:
@@ -645,6 +718,8 @@ def validate_package(root):
             "driving-log-vehicles": validate_driving_log_vehicle,
             "driving-log-trips": validate_driving_log_trip,
             "travel-expenses": validate_travel_expense,
+            "timesheet-activities": validate_timesheet_activity,
+            "timesheet-entries": validate_timesheet_entry,
         }
         object_rows = {}
         for name in sorted(set(objects) & object_names):
@@ -720,6 +795,23 @@ def validate_package(root):
                     errors.append(f"{location}.{field}: unknown {target} id {value!r}")
             if isinstance(expense["transactions"], list):
                 validate_transaction_list(expense["transactions"], f"{location}.transactions", saf_t_indexes, errors)
+        timesheet_references = {
+            "employeeId": "employees",
+            "projectId": "projects",
+            "departmentId": "departments",
+            "activityId": "timesheet-activities",
+            "orderId": "orders",
+        }
+        for index, entry in enumerate(object_rows.get("timesheet-entries", []), 1):
+            if not TIMESHEET_ENTRY_FIELDS <= set(entry):
+                continue
+            location = f"timesheet-entries.jsonl:{index}"
+            for field, target in timesheet_references.items():
+                value = entry[field]
+                if value is not None and value not in object_ids.get(target, set()):
+                    errors.append(f"{location}.{field}: unknown {target} id {value!r}")
+            if entry["invoiceTransaction"] is not None:
+                validate_transaction_reference(entry["invoiceTransaction"], f"{location}.invoiceTransaction", saf_t_indexes, errors)
 
     documents = manifest["documents"]
     document_hashes = set()

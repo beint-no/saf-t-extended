@@ -1,6 +1,6 @@
 {
   "format": "saf-t-extended",
-  "version": "0.6",
+  "version": "0.7",
   "createdAt": "2026-07-09T00:00:00Z",
   "exporter": {
     "name": "ReAI",
@@ -56,6 +56,12 @@
     },
     "travel-expenses": {
       "sha256": "0f3b9748fde51c22a34f04e9ac3a45efc6f4532e57d1aa3e1f35f4306d2ce703"
+    },
+    "timesheet-activities": {
+      "sha256": "4ace8b3734f371237820fd3fe4088cabdd662807705b6885e9c97a38ef3f54e7"
+    },
+    "timesheet-entries": {
+      "sha256": "8389990ed51dfb18bef3357705c89ee45f01ed486e95758ad3c1341ef22f23c0"
     }
   },
   "documents": [

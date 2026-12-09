@@ -1,9 +1,14 @@
 # Roadmap
 
-Version 0.6 defines customers, suppliers, employees, departments, projects,
-products, sales orders, driving-log vehicles and trips, and travel expenses.
+Version 0.7 defines customers, suppliers, employees, departments, projects,
+products, sales orders, driving-log vehicles and trips, travel expenses, and
+timesheet activities and entries.
 
-Candidates are ranked by the accounting state an importer would otherwise lose:
+SAF-T Extended aims to standardize all operational objects that ERP systems
+handle outside the general ledger, so businesses can switch systems without
+losing day-to-day operational state or relying on vendor-specific extras.
+
+Candidates are ranked by the operational and accounting state an importer would otherwise lose:
 
 1. **Open receivable and payable items.** Highest priority. SAF-T can reproduce
    balances and postings but not reliably which invoice residuals remain open,

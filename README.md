@@ -7,22 +7,23 @@ It combines four things:
 1. official SAF-T Financial XML for the ledger
 2. original accounting documents
 3. small JSONL files for customers, suppliers, employees, departments,
-   projects, products, sales orders, driving logs, travel expenses and timesheets
+   projects, products, sales orders, fixed assets, driving logs, travel
+   expenses and timesheets
 4. one manifest containing checksums, document-to-transaction links and any
    source documents the exporting system could not return
 
-Version 0.7 defines twelve portable object schemas, adding timesheet activities
-and timesheet entries to the ten version 0.6 objects. Exporters may
-also include integrity-listed supplementary files under `reports/` or `extras/`;
-those files have no standardized meaning and conforming importers may ignore them.
+SAF-T Extended 0.8 defines thirteen portable object schemas. Exporters may also
+include integrity-listed supplementary files under `reports/` or `extras/`;
+those files have no standardized meaning and conforming importers may ignore
+them.
 
 ## Why this exists
 
 SAF-T is the right interchange format for accounts, tax codes, dimensions and
 ledger transactions. It is less suitable as a simple application import format
-for operational master data, sales orders, travel claims, driving-log evidence
-and timesheets, and it does
-not carry the source files behind the postings.
+for operational master data, sales orders, fixed-asset registers (marked as not
+in use in Norwegian SAF-T Financial), travel claims, driving-log evidence and
+timesheets, and it does not carry the source files behind the postings.
 
 SAF-T Extended fills only those two gaps. It does not replace or modify SAF-T.
 
@@ -32,13 +33,14 @@ SAF-T Extended fills only those two gaps. It does not replace or modify SAF-T.
 manifest.json
 saf-t-<company>.xml
 objects/
-  customers.jsonl    # when non-empty
-  suppliers.jsonl    # when non-empty
-  employees.jsonl    # when non-empty
-  departments.jsonl  # when non-empty
-  projects.jsonl     # when non-empty
-  products.jsonl     # when non-empty
-  orders.jsonl       # when non-empty
+  customers.jsonl             # when non-empty
+  suppliers.jsonl             # when non-empty
+  employees.jsonl             # when non-empty
+  departments.jsonl           # when non-empty
+  projects.jsonl              # when non-empty
+  products.jsonl              # when non-empty
+  orders.jsonl                # when non-empty
+  fixed-assets.jsonl          # when non-empty
   driving-log-vehicles.jsonl  # when non-empty
   driving-log-trips.jsonl     # when non-empty
   travel-expenses.jsonl       # when non-empty
@@ -73,7 +75,7 @@ format.
 
 ## Implementer
 
-[ReAI](https://reai.no) is the only listed implementer of version 0.7. See
+[ReAI](https://reai.no) is the only listed implementer of version 0.8. See
 [IMPLEMENTERS.md](IMPLEMENTERS.md).
 
 ## Design principles

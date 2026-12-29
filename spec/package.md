@@ -1,4 +1,4 @@
-# SAF-T Extended 0.7
+# SAF-T Extended 0.8
 
 This document is normative.
 
@@ -8,10 +8,12 @@ SAF-T Extended is a portable accounting archive and interchange package, not a
 tax submission format. Official SAF-T Financial XML remains unchanged and is
 the source of truth for accounts, tax codes, dimensions and ledger transactions.
 
-Version 0.7 consists of:
+Version 0.8 consists of:
 
 - predictable customer, supplier, employee, department, project, product and
   sales-order objects
+- fixed-asset register records with acquisition, depreciation, book values,
+  transaction links and supporting document references
 - original accounting documents
 - driving-log vehicles and trips, including trips without ledger postings
 - employee travel and out-of-pocket expenses with costs, mileage, per diem and accommodation allowances
@@ -26,13 +28,14 @@ Every package has this layout:
 ```text
 manifest.json
 <one or more SAF-T XML files at the package root>
-objects/customers.jsonl    # when non-empty
-objects/suppliers.jsonl    # when non-empty
-objects/employees.jsonl    # when non-empty
-objects/departments.jsonl  # when non-empty
-objects/projects.jsonl     # when non-empty
-objects/products.jsonl     # when non-empty
-objects/orders.jsonl       # when non-empty
+objects/customers.jsonl             # when non-empty
+objects/suppliers.jsonl             # when non-empty
+objects/employees.jsonl             # when non-empty
+objects/departments.jsonl           # when non-empty
+objects/projects.jsonl              # when non-empty
+objects/products.jsonl              # when non-empty
+objects/orders.jsonl                # when non-empty
+objects/fixed-assets.jsonl          # when non-empty
 objects/driving-log-vehicles.jsonl  # when non-empty
 objects/driving-log-trips.jsonl     # when non-empty
 objects/travel-expenses.jsonl       # when non-empty
@@ -49,14 +52,14 @@ absent when there are no object records. `documents/` may be absent when there
 are no documents. `reports/` and `extras/` may be absent when they have no
 files listed in the always-present `extras` manifest array.
 
-No other files or directories are part of version 0.7. A package containing
+No other files or directories are part of version 0.8. A package containing
 unlisted files is invalid.
 
 ## 3. Manifest
 
 The manifest follows [manifest.schema.json](manifest.schema.json). It contains:
 
-- the format version and creation time
+- the format version (`"0.8"`) and creation time
 - exporter, source system, company and period
 - every SAF-T file and its SHA-256 checksum
 - checksums for each present JSONL file
@@ -119,7 +122,7 @@ files are invalid. Exporters must identify the content or fail. HTML fragments
 or diagnostic responses produced by an accounting-system endpoint are not
 accounting documents and are ignored.
 
-The document types in version 0.7 remain intentionally small:
+The document types remain intentionally small:
 
 | Type | Meaning |
 | --- | --- |
@@ -162,6 +165,8 @@ The supported files are:
   [products.schema.json](products.schema.json)
 - `objects/orders.jsonl`, validated by
   [orders.schema.json](orders.schema.json)
+- `objects/fixed-assets.jsonl`, validated by
+  [fixed-assets.schema.json](fixed-assets.schema.json)
 - `objects/driving-log-vehicles.jsonl`, validated by
   [driving-log-vehicles.schema.json](driving-log-vehicles.schema.json)
 - `objects/driving-log-trips.jsonl`, validated by
@@ -203,6 +208,32 @@ Non-null order references use IDs from the corresponding customer, project,
 department or product object file. Order lines are embedded because their
 meaning, sequence, quantities and amounts are inseparable from the order.
 
+Fixed-asset records preserve the fixed-asset register, which Norwegian SAF-T
+Financial marks as not in use (`MasterFiles/Assets`). Include active, fully
+depreciated, disposed and written-off assets retained by the source system and
+set `status` as of `manifest.period.end`. `id` must equal the SAF-T analysis ID
+when the asset is used as an analysis dimension. `assetAccountId`,
+`depreciationAccountId` and `accumulatedDepreciationAccountId` carry the GL
+account IDs matching SAF-T `AccountID`; `accumulatedDepreciationAccountId` is
+`null` when depreciation posts directly to `assetAccountId`. Non-null
+`departmentId`, `projectId` and `supplierId` values resolve to the corresponding
+standardized object files. Monetary fields (`acquisitionCost`, `residualValue`,
+`openingBookValue`, `accumulatedDepreciation`, `bookValue`, `disposalProceeds`)
+are in `currency` (typically the SAF-T default currency); when the original
+purchase was recorded in a foreign currency, `acquisitionCurrency` and
+`acquisitionCostCurrency` preserve it (`acquisitionCurrency` must be non-null
+whenever `acquisitionCostCurrency` is non-null). `openingBookValue` is the
+carrying value at `manifest.period.start` (`0` for assets acquired during the
+period), while `accumulatedDepreciation` and `bookValue` are as of
+`manifest.period.end`. `usefulLifeMonths` is the planned economic life in
+months, `depreciationRatePercent` is the annual rate percentage when applicable
+(such as declining-balance depreciation), and `taxDepreciationGroup` preserves
+the jurisdiction's tax depreciation class (for example Norwegian saldogruppe
+`a`–`j`). `transactions` contains exact SAF-T references to acquisitions,
+additions, depreciations, write-downs or disposals in the package's SAF-T files,
+and `documentSourceIds` refers to source IDs in `documents` or
+`missingDocuments` in the manifest. Unknown values are `null`, not zero.
+
 Driving-log vehicle records preserve registration numbers and archived state.
 Driving-log trip records include log-only journeys, trips with mileage vouchers,
 and retained deleted or superseded trips. Their vehicle, employee and project
@@ -236,17 +267,13 @@ and order IDs resolve to the corresponding standardized objects.
 links to a posted invoice and `null` otherwise. Unknown rates, hours or states
 are `null`, not zero or false.
 
-Version 0.4 packages remain valid with their original seven object types,
-version 0.5 packages remain valid with driving logs, and version 0.6 packages
-remain valid with travel expenses. New exporters use version 0.7 for timesheet
-activities and entries.
-
 The object files duplicate IDs and names from SAF-T only where needed to join
 records and detect conflicts. They define application master data SAF-T does
 not reliably preserve: active state, source numbers, project hierarchy, project
-ownership and project dates. This gives importers one fixed schema across SAF-T
-versions and vendor-specific generators. Importers must reject conflicting
-non-null identifiers or names instead of silently choosing one representation.
+ownership, project dates and fixed-asset depreciation plans. This gives
+importers one fixed schema across SAF-T versions and vendor-specific
+generators. Importers must reject conflicting non-null identifiers or names
+instead of silently choosing one representation.
 
 ### Why JSONL
 

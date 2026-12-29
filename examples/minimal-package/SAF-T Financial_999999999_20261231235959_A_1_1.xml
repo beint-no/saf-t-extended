@@ -29,6 +29,15 @@
   <MasterFiles>
     <GeneralLedgerAccounts>
       <Account>
+        <AccountID>1280</AccountID>
+        <AccountDescription>Office equipment</AccountDescription>
+        <GroupingCategory>balanseverdiForAnleggsmiddel</GroupingCategory>
+        <GroupingCode>1280</GroupingCode>
+        <AccountType>GL</AccountType>
+        <OpeningDebitBalance>25000.00</OpeningDebitBalance>
+        <ClosingDebitBalance>24000.00</ClosingDebitBalance>
+      </Account>
+      <Account>
         <AccountID>2400</AccountID>
         <AccountDescription>Suppliers</AccountDescription>
         <GroupingCategory>kortsiktigGjeld</GroupingCategory>
@@ -45,6 +54,15 @@
         <AccountType>GL</AccountType>
         <OpeningDebitBalance>0.00</OpeningDebitBalance>
         <ClosingDebitBalance>100.00</ClosingDebitBalance>
+      </Account>
+      <Account>
+        <AccountID>6010</AccountID>
+        <AccountDescription>Depreciation</AccountDescription>
+        <GroupingCategory>annenDriftskostnad</GroupingCategory>
+        <GroupingCode>6000</GroupingCode>
+        <AccountType>GL</AccountType>
+        <OpeningDebitBalance>0.00</OpeningDebitBalance>
+        <ClosingDebitBalance>1000.00</ClosingDebitBalance>
       </Account>
     </GeneralLedgerAccounts>
     <Customers>
@@ -81,9 +99,9 @@
     </AnalysisTypeTable>
   </MasterFiles>
   <GeneralLedgerEntries>
-    <NumberOfEntries>1</NumberOfEntries>
-    <TotalDebit>100.00</TotalDebit>
-    <TotalCredit>100.00</TotalCredit>
+    <NumberOfEntries>2</NumberOfEntries>
+    <TotalDebit>1100.00</TotalDebit>
+    <TotalCredit>1100.00</TotalCredit>
     <Journal>
       <JournalID>GL</JournalID>
       <Description>General ledger</Description>
@@ -108,6 +126,28 @@
           <AccountID>4000</AccountID>
           <Description>Supplier invoice INV-1001</Description>
           <DebitAmount><Amount>100.00</Amount></DebitAmount>
+        </Line>
+      </Transaction>
+      <Transaction>
+        <TransactionID>1002</TransactionID>
+        <Period>1</Period>
+        <PeriodYear>2026</PeriodYear>
+        <TransactionDate>2026-01-31</TransactionDate>
+        <Description>Monthly depreciation Office laptop</Description>
+        <SystemEntryDate>2026-01-31</SystemEntryDate>
+        <GLPostingDate>2026-01-31</GLPostingDate>
+        <SystemID>voucher:1002</SystemID>
+        <Line>
+          <RecordID>1</RecordID>
+          <AccountID>6010</AccountID>
+          <Description>Monthly depreciation Office laptop</Description>
+          <DebitAmount><Amount>1000.00</Amount></DebitAmount>
+        </Line>
+        <Line>
+          <RecordID>2</RecordID>
+          <AccountID>1280</AccountID>
+          <Description>Monthly depreciation Office laptop</Description>
+          <CreditAmount><Amount>1000.00</Amount></CreditAmount>
         </Line>
       </Transaction>
     </Journal>

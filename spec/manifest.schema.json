@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/beint-no/saf-t-extended/main/spec/manifest.schema.json",
-  "title": "SAF-T Extended 0.4, 0.5, 0.6 and 0.7 manifest",
+  "title": "SAF-T Extended 0.8 manifest",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "createdAt", "exporter", "sourceSystem", "company", "period", "safT", "objects", "documents", "extras", "missingDocuments"],
   "properties": {
     "format": { "const": "saf-t-extended" },
-    "version": { "enum": ["0.4", "0.5", "0.6", "0.7"] },
+    "version": { "const": "0.8" },
     "createdAt": { "type": "string", "format": "date-time" },
     "exporter": { "$ref": "#/$defs/exporter" },
     "sourceSystem": { "$ref": "#/$defs/sourceSystem" },
@@ -19,46 +19,6 @@
     "extras": { "type": "array", "items": { "$ref": "#/$defs/extra" } },
     "missingDocuments": { "type": "array", "items": { "$ref": "#/$defs/missingDocument" } }
   },
-  "allOf": [
-    {
-      "if": { "properties": { "version": { "const": "0.4" } } },
-      "then": {
-        "properties": {
-          "objects": {
-            "not": {
-              "anyOf": [
-                { "required": ["driving-log-vehicles"] },
-                { "required": ["driving-log-trips"] }
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": { "properties": { "version": { "enum": ["0.4", "0.5"] } } },
-      "then": {
-        "properties": {
-          "objects": { "not": { "required": ["travel-expenses"] } }
-        }
-      }
-    },
-    {
-      "if": { "properties": { "version": { "enum": ["0.4", "0.5", "0.6"] } } },
-      "then": {
-        "properties": {
-          "objects": {
-            "not": {
-              "anyOf": [
-                { "required": ["timesheet-activities"] },
-                { "required": ["timesheet-entries"] }
-              ]
-            }
-          }
-        }
-      }
-    }
-  ],
   "$defs": {
     "exporter": {
       "type": "object",
@@ -118,6 +78,7 @@
         "projects": { "$ref": "#/$defs/objectFile" },
         "products": { "$ref": "#/$defs/objectFile" },
         "orders": { "$ref": "#/$defs/objectFile" },
+        "fixed-assets": { "$ref": "#/$defs/objectFile" },
         "driving-log-vehicles": { "$ref": "#/$defs/objectFile" },
         "driving-log-trips": { "$ref": "#/$defs/objectFile" },
         "travel-expenses": { "$ref": "#/$defs/objectFile" },

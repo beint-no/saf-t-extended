@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
 
+SPEC_VERSION = "0.8"
 SHA256 = re.compile(r"^[a-f0-9]{64}$")
 ROOT_FIELDS = {
     "format", "version", "createdAt", "exporter", "sourceSystem", "company",
@@ -47,6 +48,17 @@ ORDER_LINE_FIELDS = {
     "id", "sequence", "productId", "description", "quantity", "unitCode",
     "unitPriceExcludingTax", "discountPercent", "amountExcludingTax",
     "taxAmount", "amountIncludingTax",
+}
+FIXED_ASSET_FIELDS = {
+    "id", "number", "name", "description", "serialNumber", "status",
+    "assetAccountId", "depreciationAccountId",
+    "accumulatedDepreciationAccountId", "departmentId", "projectId",
+    "supplierId", "acquisitionDate", "depreciationStartDate", "disposalDate",
+    "currency", "acquisitionCost", "acquisitionCurrency",
+    "acquisitionCostCurrency", "residualValue", "depreciationMethod",
+    "usefulLifeMonths", "depreciationRatePercent", "taxDepreciationGroup",
+    "openingBookValue", "accumulatedDepreciation", "bookValue",
+    "disposalProceeds", "transactions", "documentSourceIds",
 }
 DRIVING_LOG_VEHICLE_FIELDS = {"id", "registrationNumber", "name", "accountingMode", "archived"}
 DRIVING_LOG_TRIP_FIELDS = {
@@ -350,6 +362,60 @@ def validate_order(row, location, errors):
         errors.append(f"{location}.lines: duplicate id")
     if sequences != sorted(sequences):
         errors.append(f"{location}.lines: must be ordered by sequence")
+
+
+def validate_fixed_asset(row, location, errors):
+    if not exact_fields(row, FIXED_ASSET_FIELDS, location, errors):
+        return
+    for field in ("id", "name"):
+        if not isinstance(row[field], str) or not row[field]:
+            errors.append(f"{location}.{field}: must be a non-empty string")
+    for field in ("number", "description", "serialNumber", "departmentId", "projectId", "supplierId"):
+        if not nullable_string(row[field]):
+            errors.append(f"{location}.{field}: must be a string or null")
+    for field in (
+        "assetAccountId", "depreciationAccountId",
+        "accumulatedDepreciationAccountId", "taxDepreciationGroup",
+    ):
+        value = row[field]
+        if not nullable_string(value) or (value is not None and not value):
+            errors.append(f"{location}.{field}: must be a non-empty string or null")
+    if row["status"] not in {"active", "fully-depreciated", "disposed", "written-off", "unknown"}:
+        errors.append(f"{location}.status: invalid value")
+    for field in ("acquisitionDate", "depreciationStartDate", "disposalDate"):
+        value = row[field]
+        if value is not None:
+            try:
+                date.fromisoformat(value)
+            except (TypeError, ValueError):
+                errors.append(f"{location}.{field}: invalid ISO date")
+    for field in ("currency", "acquisitionCurrency"):
+        value = row[field]
+        if not nullable_string(value) or (value is not None and not re.fullmatch(r"[A-Z]{3}", value)):
+            errors.append(f"{location}.{field}: must be an ISO 4217 code or null")
+    for field in ("acquisitionCost", "acquisitionCostCurrency", "residualValue"):
+        value = row[field]
+        if not nullable_number(value) or (value is not None and value < 0):
+            errors.append(f"{location}.{field}: must be a non-negative number or null")
+    if row["acquisitionCostCurrency"] is not None and row["acquisitionCurrency"] is None:
+        errors.append(f"{location}.acquisitionCurrency: required when acquisitionCostCurrency is set")
+    if row["depreciationMethod"] not in {"linear", "declining-balance", "manual", "none", "unknown"}:
+        errors.append(f"{location}.depreciationMethod: invalid value")
+    months = row["usefulLifeMonths"]
+    if months is not None and (not isinstance(months, int) or isinstance(months, bool) or months < 1):
+        errors.append(f"{location}.usefulLifeMonths: must be a positive integer or null")
+    rate = row["depreciationRatePercent"]
+    if not nullable_number(rate) or (rate is not None and not 0 <= rate <= 100):
+        errors.append(f"{location}.depreciationRatePercent: must be between 0 and 100 or null")
+    for field in ("openingBookValue", "accumulatedDepreciation", "bookValue", "disposalProceeds"):
+        if not nullable_number(row[field]):
+            errors.append(f"{location}.{field}: must be a number or null")
+    if not isinstance(row["transactions"], list):
+        errors.append(f"{location}.transactions: must be an array")
+    if not isinstance(row["documentSourceIds"], list) or any(
+        not isinstance(value, str) or not value for value in row["documentSourceIds"]
+    ):
+        errors.append(f"{location}.documentSourceIds: must contain non-empty strings")
 
 
 def validate_driving_log_vehicle(row, location, errors):
@@ -656,8 +722,8 @@ def validate_package(root):
         return [f"invalid or missing manifest.json: {exc}"]
     if not exact_fields(manifest, ROOT_FIELDS, "manifest", errors):
         return errors
-    if manifest["format"] != "saf-t-extended" or manifest["version"] not in {"0.4", "0.5", "0.6", "0.7"}:
-        errors.append("manifest: expected SAF-T Extended version 0.4, 0.5, 0.6 or 0.7")
+    if manifest["format"] != "saf-t-extended" or manifest["version"] != SPEC_VERSION:
+        errors.append(f"manifest: expected SAF-T Extended version {SPEC_VERSION}")
     try:
         datetime.fromisoformat(str(manifest["createdAt"]))
     except ValueError:
@@ -689,16 +755,22 @@ def validate_package(root):
                 saf_t_indexes[item["path"]] = saf_t_index(path, errors)
 
     objects = manifest["objects"]
-    object_names = {
-        "customers", "suppliers", "employees", "departments", "projects",
-        "products", "orders",
+    validators = {
+        "customers": validate_party,
+        "suppliers": validate_party,
+        "employees": validate_employee,
+        "departments": validate_department,
+        "projects": validate_project,
+        "products": validate_product,
+        "orders": validate_order,
+        "fixed-assets": validate_fixed_asset,
+        "driving-log-vehicles": validate_driving_log_vehicle,
+        "driving-log-trips": validate_driving_log_trip,
+        "travel-expenses": validate_travel_expense,
+        "timesheet-activities": validate_timesheet_activity,
+        "timesheet-entries": validate_timesheet_entry,
     }
-    if manifest["version"] in {"0.5", "0.6", "0.7"}:
-        object_names.update({"driving-log-vehicles", "driving-log-trips"})
-    if manifest["version"] in {"0.6", "0.7"}:
-        object_names.add("travel-expenses")
-    if manifest["version"] == "0.7":
-        object_names.update({"timesheet-activities", "timesheet-entries"})
+    object_names = set(validators)
     if not isinstance(objects, dict):
         errors.append("manifest.objects: must be an object")
     else:
@@ -707,20 +779,6 @@ def validate_package(root):
             errors.append(
                 f"manifest.objects: unknown fields {', '.join(sorted(unknown_objects))}"
             )
-        validators = {
-            "customers": validate_party,
-            "suppliers": validate_party,
-            "employees": validate_employee,
-            "departments": validate_department,
-            "projects": validate_project,
-            "products": validate_product,
-            "orders": validate_order,
-            "driving-log-vehicles": validate_driving_log_vehicle,
-            "driving-log-trips": validate_driving_log_trip,
-            "travel-expenses": validate_travel_expense,
-            "timesheet-activities": validate_timesheet_activity,
-            "timesheet-entries": validate_timesheet_entry,
-        }
         object_rows = {}
         for name in sorted(set(objects) & object_names):
             item = objects[name]
@@ -770,6 +828,21 @@ def validate_package(root):
                         f"orders.jsonl:{index}.lines[{line_index}].productId: "
                         f"unknown products id {product_id!r}"
                     )
+        fixed_asset_references = {
+            "departmentId": "departments",
+            "projectId": "projects",
+            "supplierId": "suppliers",
+        }
+        for index, asset in enumerate(object_rows.get("fixed-assets", []), 1):
+            if not FIXED_ASSET_FIELDS <= set(asset):
+                continue
+            location = f"fixed-assets.jsonl:{index}"
+            for field, target in fixed_asset_references.items():
+                value = asset[field]
+                if value is not None and value not in object_ids.get(target, set()):
+                    errors.append(f"{location}.{field}: unknown {target} id {value!r}")
+            if isinstance(asset["transactions"], list):
+                validate_transaction_list(asset["transactions"], f"{location}.transactions", saf_t_indexes, errors)
         trip_references = {
             "vehicleId": "driving-log-vehicles",
             "employeeId": "employees",
@@ -881,15 +954,16 @@ def validate_package(root):
             errors.append("manifest.missingDocuments: duplicate sourceId")
 
     known_document_ids = source_ids | set(missing_ids if isinstance(missing_documents, list) else [])
-    for index, expense in enumerate(object_rows.get("travel-expenses", []), 1) if isinstance(objects, dict) else ():
-        references = expense.get("documentSourceIds")
-        if not isinstance(references, list):
-            continue
-        if all(isinstance(reference, str) for reference in references) and len(references) != len(set(references)):
-            errors.append(f"travel-expenses.jsonl:{index}.documentSourceIds: duplicate source ID")
-        for reference in references:
-            if isinstance(reference, str) and reference not in known_document_ids:
-                errors.append(f"travel-expenses.jsonl:{index}.documentSourceIds: unknown source ID {reference!r}")
+    for object_name in ("fixed-assets", "travel-expenses"):
+        for index, record in enumerate(object_rows.get(object_name, []), 1) if isinstance(objects, dict) else ():
+            references = record.get("documentSourceIds")
+            if not isinstance(references, list):
+                continue
+            if all(isinstance(reference, str) for reference in references) and len(references) != len(set(references)):
+                errors.append(f"{object_name}.jsonl:{index}.documentSourceIds: duplicate source ID")
+            for reference in references:
+                if isinstance(reference, str) and reference not in known_document_ids:
+                    errors.append(f"{object_name}.jsonl:{index}.documentSourceIds: unknown source ID {reference!r}")
 
     actual = {
         path.relative_to(root).as_posix()

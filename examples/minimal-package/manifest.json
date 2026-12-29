@@ -1,6 +1,6 @@
 {
   "format": "saf-t-extended",
-  "version": "0.7",
+  "version": "0.8",
   "createdAt": "2026-07-09T00:00:00Z",
   "exporter": {
     "name": "ReAI",
@@ -22,7 +22,7 @@
   "safT": [
     {
       "path": "SAF-T Financial_999999999_20261231235959_A_1_1.xml",
-      "sha256": "1fb53d5af4280e8d51f4f5fd090af6bbe903d46bf88f7b44f5131f3987e37a9e",
+      "sha256": "0d6cc55f28059cc1e78b0d66be823d131fa6f46b562716c2d79cd57456b3e830",
       "version": "1.40"
     }
   ],
@@ -47,6 +47,9 @@
     },
     "orders": {
       "sha256": "35f4af35d5507050a7d8136776adf209d33f7405ac18168ba9cb6c097b209285"
+    },
+    "fixed-assets": {
+      "sha256": "c617d8f72b1585460662680f1da3ed00e7f353791277e09c1f4bf37f84c9f39a"
     },
     "driving-log-vehicles": {
       "sha256": "c216ecd4372640adb4388fe7f0fa7a4b17f847162af17f87578b234479f343ec"

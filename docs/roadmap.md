@@ -1,8 +1,8 @@
 # Roadmap
 
-Version 0.7 defines customers, suppliers, employees, departments, projects,
-products, sales orders, driving-log vehicles and trips, travel expenses, and
-timesheet activities and entries.
+Version 0.8 defines customers, suppliers, employees, departments, projects,
+products, sales orders, fixed assets, driving-log vehicles and trips, travel
+expenses, and timesheet activities and entries.
 
 SAF-T Extended aims to standardize all operational objects that ERP systems
 handle outside the general ledger, so businesses can switch systems without
@@ -25,9 +25,9 @@ Candidates are ranked by the operational and accounting state an importer would 
    and broader than an accounting archive. It should be a separate profile if
    implemented.
 
-Do not add accounts, VAT types, currencies, tax tables or fixed assets merely as
-JSONL mirrors. SAF-T already standardizes those facts. Signing and encryption
-belong to transport guidance and should not make the logical package conditional.
+Do not add accounts, VAT types, currencies or tax tables merely as JSONL
+mirrors. SAF-T already standardizes those facts. Signing and encryption belong
+to transport guidance and should not make the logical package conditional.
 
 Before adding a candidate, demonstrate a real exporter and importer, define one
 small vendor-neutral record schema, add it to the example and validator, and
